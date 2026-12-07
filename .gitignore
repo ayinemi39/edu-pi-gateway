@@ -1,0 +1,25 @@
+# Never pushed: private papers, third-party data, participant data, keys, caches, models
+00_admin/*
+!00_admin/.gitkeep
+02_data/raw/*
+02_data/human/*
+02_data/expert/*
+02_data/interim/*
+02_data/processed/*
+02_data/synthetic/*
+!02_data/*/.gitkeep
+05_experiments/*
+!05_experiments/.gitkeep
+06_results/tables/demo/
+06_results/figures/demo/
+*.pkl
+*.safetensors
+*.bin
+checkpoints/
+.env
+*.key
+*token*
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/

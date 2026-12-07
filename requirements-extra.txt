@@ -1,0 +1,8 @@
+# Real training and scoring on a GPU (Colab or Kaggle). Install after requirements.txt.
+torch>=2.1
+transformers>=4.40
+datasets>=2.19
+accelerate>=0.30
+sentencepiece>=0.2
+protobuf>=4.25
+huggingface_hub>=0.23

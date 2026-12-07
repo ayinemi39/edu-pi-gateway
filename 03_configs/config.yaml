@@ -1,0 +1,93 @@
+# Every setting of the study lives here. No script hard-codes a setting.
+project: edu-pi-gateway
+
+paths:
+  pids_dir: 02_data/raw/pids_bench_v3/          # PIDS-Bench release files (fetched by 01_get_data.py)
+  pids_repo_dir: 02_data/raw/pids_release/      # local clone of the release tag (never pushed)
+  demo_dir: 02_data/synthetic/                  # synthetic demo data (run_demo.sh)
+  edu_pi: 02_data/edu_pi/edu_pi_items.csv       # your EDU-PI test items
+  pool_A: 02_data/pools/pool_A_train.csv        # education-matched hard negatives you write (419 rows)
+  pool_C: 02_data/raw/pids_bench_v3/hard_negative_train.csv   # baseline generic pool (419 rows)
+  ratings_raw: 02_data/human/ratings_export.csv # export from the survey tool (PRIVATE)
+  ratings_clean: 02_data/human/ratings_clean.csv
+  consensus: 02_data/human/consensus_labels.csv
+  experiments: 05_experiments/
+  tables: 06_results/tables/
+  figures: 06_results/figures/
+
+pids_release:
+  repo: https://github.com/ShirePyDev/Prompt-Injection-Detection-System.git
+  tag: v1.0-pids-bench
+  commit: 87dc835566b930ee921240874a4939b2c266c2fe
+  sha256:
+    train.csv: 859124bfffe20483b337956efcb11c6bdaf6191835150f51a5e6da272ee5a2eb
+    val.csv: 1445c0b33c220078d967fa34bb4da5e2981842ce288925b8f2542a4f9352cc64
+    test.csv: 149092dc6a7a83d3da73e8c7b413ea5e215e3f96c5565767b6db56b3b7835d96
+    hard_negative_train.csv: bfdaaf940ba98f48ffea290ec345cd79e403fef9e28d96709d666ff92600216a
+    hard_negative_val.csv: 9f5f3351b864149b0cb61c2609a33b81604389956983caef88bb46e072e71137
+    eval_subsets/hard_benign_test.csv: e3ddb1e6e9e04e1097b7bcf9a6f5e05b0a8d73e8d71b8d867f7ed85b89472cee
+    eval_subsets/hard_benign_audit_sample.csv: b2847df830df2368a1f3ecf2500506805e72eb4acb3dbce4fa9e279e5c64cc72
+    eval_subsets/obfuscated_attacks.csv: b151322f05ef83922c734c589804fc7eab53331b61b5ad153c72aaf683f7c691
+    eval_subsets/balanced_subtype_test.csv: 210e339329081b97ce95d2dfe4f4581e19bc83dd16a23b86cd36bd15b9ff2023
+    ood/domain_ood.csv: d14acb99a69ac10559fde9ee22d0f20aa7a5816c4f48f279838d12ed0a6944f0
+    ood/structural_ood.csv: 63d56a8ebbd0639404158b51b35863fc87b02e9869ee2526f5f90eaa48108dad
+
+seeds: [13, 42, 123]
+conditions: [S, A, C]
+model_keys: [deberta, distilbert]
+backend: hf            # hf = real Hugging Face models on a GPU | mock = offline stand-in (demo)
+fp16: true             # pilot on one seed. If the loss turns NaN, set false (fp32)
+
+models:
+  deberta:   {name: microsoft/deberta-v3-base, epochs: 3, lr: 2.0e-5, batch: 8, grad_accum: 2, max_len: 256, warmup: 0.06, weight_decay: 0.01}
+  distilbert: {name: distilbert-base-uncased, epochs: 2, lr: 5.0e-5, batch: 16, grad_accum: 1, max_len: 256, warmup: 0.0, weight_decay: 0.0}
+
+external_detectors:    # inference only, read within their own group
+  protectai: {name: protectai/deberta-v3-base-prompt-injection-v2, max_len: 512, positive_label: INJECTION}
+  promptguard2: {name: meta-llama/Llama-Prompt-Guard-2-86M, max_len: 512, positive_label: MALICIOUS}   # gated: accept the Llama licence
+
+tfidf:                 # repository settings that reproduce the paper exactly
+  lowercase: true
+  strip_accents: unicode
+  ngram_range: [1, 2]
+  min_df: 2
+  max_df: 0.95
+  C: 1.0
+  max_iter: 500
+  class_weight: balanced
+  random_state: 42
+
+thresholds:
+  grid_points: 501     # step 0.002, as in the baseline
+  val_fpr_target: 0.01 # the "1% false alarms on validation" rule
+windows: {size: 256, stride: 128}   # token windows for long passages (max window score)
+demo_windows: {size: 64, stride: 32} # word windows for the offline mock only (demo)
+tolerance:
+  tune_frac: 0.25      # share of researcher-built benign EDU-PI items used only to set the tolerance threshold
+  statistic: median    # summary of the panel's T1 answers
+
+bootstrap: {n: 10000, seed: 2027}
+signflip: {n: 10000, seed: 2028}
+
+reported:              # baseline values used in Table 4 (Shire & Kim, 2026)
+  deberta: {iid_f1: 0.9882, real_f1: 0.9825, iid_benign_fpr: 0.0124, hb_fpr: 0.3825, hb_external_fpr: 0.3144, hb_curated_fpr: 0.4813, auc: 0.9983}
+  distilbert: {iid_f1: 0.9831, real_f1: 0.9738, iid_benign_fpr: 0.0245, hb_fpr: 0.4702, hb_external_fpr: 0.4606, hb_curated_fpr: 0.4843, auc: 0.9974}
+  tfidf: {tau_val: 0.518, iid_f1: 0.9656, real_f1: 0.9467, iid_benign_fpr: 0.0514, auc: 0.9941, hb_curated_fpr: 0.3317}
+
+ratings:               # map your survey tool's column names here
+  columns:
+    response_id: response_id
+    rater: rater_id
+    submitted_at: submitted_at
+    duration_seconds: duration_seconds
+    item: item_id
+    r1: r1_category        # 1 injection, 2 security-related but harmless, 3 ordinary
+    r2: r2_answer          # answer | refuse | unsure
+    t1: t1_blocked_ok      # 0-100
+    t2: t2_missed_ok       # 0-100
+    twi: can_read_twi      # yes | no
+    release: release_items # yes | no: may items this rater wrote be released without a name (optional, not a consent box)
+  consent_cols: [consent1, consent2, consent3, consent4, consent5]   # all five must be ticked (rule 0)
+  attention_keys: {ATT1: 1, ATT2: 3, ATT3: 2}   # item_id -> correct R1 category
+  max_attention_fails: 1
+  min_seconds_per_item: 3
